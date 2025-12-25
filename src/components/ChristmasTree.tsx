@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { ASTNode } from '../utils/treeSitter';
 import './ChristmasTree.css';
@@ -63,44 +63,59 @@ function getOrnamentShape(level: number, index: number): string {
   return shapes[(level + index) % shapes.length];
 }
 
-function calculateTreeLayout(node: ASTNode, startY = 140): TreeNodePosition[] {
+function getOrnamentSize(level: number): number {
+  return Math.max(14, 24 - level * 2);
+}
+
+function calculateTreeLayout(node: ASTNode, startY = 50): TreeNodePosition[] {
   const positions: TreeNodePosition[] = [];
-  const levelWidth = 800;
-  const levelHeight = 85;
-  const maxWidth = Math.min(window.innerWidth - 100, 1200);
+  const maxDepth = 5; // Limit depth - levels 0-5 = 6 levels total
+  const nodeWidth = 140; // Minimum horizontal space per node
+  const levelHeight = 90; // Vertical space between levels
+  const maxWidth = Math.min(window.innerWidth - 40, 1200);
+  const centerX = maxWidth / 2;
+  
+  // First pass: count nodes at each level to calculate widths
+  function countNodesPerLevel(n: ASTNode, level: number, counts: number[]): void {
+    if (level > maxDepth) return;
+    counts[level] = (counts[level] || 0) + 1;
+    for (const child of n.children) {
+      countNodesPerLevel(child, level + 1, counts);
+    }
+  }
+  
+  const levelCounts: number[] = [];
+  countNodesPerLevel(node, 0, levelCounts);
+  
+  // Second pass: assign positions with proper spacing
+  const levelIndices: number[] = new Array(maxDepth + 1).fill(0);
   
   function traverse(
     n: ASTNode,
     level: number,
-    leftBound: number,
-    rightBound: number,
     parentX?: number,
     parentY?: number
   ) {
-    const width = rightBound - leftBound;
-    const x = leftBound + width / 2;
+    if (level > maxDepth) return;
+    
+    const nodesAtLevel = levelCounts[level] || 1;
+    const currentIndex = levelIndices[level]++;
+    
+    // Calculate x position to spread nodes evenly
+    const totalWidth = Math.min(nodesAtLevel * nodeWidth, maxWidth - 40);
+    const spacing = nodesAtLevel > 1 ? totalWidth / (nodesAtLevel - 1) : 0;
+    const startX = centerX - totalWidth / 2;
+    const x = nodesAtLevel === 1 ? centerX : startX + currentIndex * spacing;
     const y = startY + level * levelHeight;
     
     positions.push({ node: n, x, y, level, parentX, parentY });
     
-    const childCount = n.children.length;
-    if (childCount > 0 && level < 8) {
-      // Create tree shape - narrower at top, wider at bottom
-      const spreadFactor = Math.min(1, 0.3 + level * 0.15);
-      const childWidth = (width * spreadFactor) / childCount;
-      const startX = x - (childCount - 1) * childWidth / 2;
-      
-      n.children.forEach((child, i) => {
-        const childX = startX + i * childWidth;
-        const childLeft = Math.max(50, childX - childWidth / 2);
-        const childRight = Math.min(maxWidth, childX + childWidth / 2);
-        traverse(child, level + 1, childLeft, childRight, x, y);
-      });
+    for (const child of n.children) {
+      traverse(child, level + 1, x, y);
     }
   }
   
-  const centerX = Math.min(window.innerWidth, maxWidth) / 2;
-  traverse(node, 0, centerX - levelWidth/2, centerX + levelWidth/2);
+  traverse(node, 0);
   
   return positions;
 }
@@ -111,32 +126,108 @@ interface OrnamentProps {
   totalNodes: number;
 }
 
+// Format node type for display (e.g., "jsx_element" -> "jsx_element")
+function formatNodeType(type: string): string {
+  return type;
+}
+
+// Top star component for the root node
+function TopStar({ x, y, delay }: { x: number; y: number; delay: number }) {
+  const starSize = 20;
+  const color = '#ffd700';
+  
+  // Create a proper 5-pointed star
+  const createStarPoints = (cx: number, cy: number, outerR: number, innerR: number, points: number) => {
+    const angle = Math.PI / points;
+    const starPoints: string[] = [];
+    for (let i = 0; i < 2 * points; i++) {
+      const r = i % 2 === 0 ? outerR : innerR;
+      const currAngle = i * angle - Math.PI / 2;
+      starPoints.push(`${cx + r * Math.cos(currAngle)},${cy + r * Math.sin(currAngle)}`);
+    }
+    return starPoints.join(' ');
+  };
+  
+  return (
+    <motion.g
+      initial={{ scale: 0, opacity: 0, rotate: -180 }}
+      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+      transition={{ 
+        delay,
+        duration: 0.8,
+        type: 'spring',
+        stiffness: 150,
+        damping: 12
+      }}
+      style={{ transformOrigin: `${x}px ${y}px` }}
+    >
+      {/* Outer glow */}
+      <circle
+        cx={x}
+        cy={y}
+        r={starSize + 10}
+        fill={color}
+        opacity={0.3}
+        style={{ filter: 'blur(10px)' }}
+      />
+      
+      {/* Star shape */}
+      <polygon
+        points={createStarPoints(x, y, starSize, starSize * 0.4, 5)}
+        fill={color}
+        stroke="#fff8dc"
+        strokeWidth={1.5}
+        style={{
+          filter: `drop-shadow(0 0 15px ${color}) drop-shadow(0 0 30px ${color})`,
+        }}
+      />
+      
+      {/* Inner highlight */}
+      <circle
+        cx={x - 3}
+        cy={y - 3}
+        r={4}
+        fill="rgba(255,255,255,0.6)"
+      />
+      
+      {/* Label */}
+      <text
+        x={x}
+        y={y + starSize + 15}
+        textAnchor="middle"
+        fill={color}
+        fontSize={9}
+        fontFamily="'Fira Code', 'SF Mono', Monaco, monospace"
+        fontWeight="600"
+        style={{ textShadow: `0 0 8px ${color}` }}
+      >
+        program
+      </text>
+    </motion.g>
+  );
+}
+
 function Ornament({ position, index }: OrnamentProps) {
-  const { node, x, y, level, parentX, parentY } = position;
+  const { node, x, y, level } = position;
   const color = getNodeColor(node.type);
   const shape = getOrnamentShape(level, index);
-  const size = Math.max(16, 32 - level * 2);
-  const delay = level * 0.1 + index * 0.02;
+  const size = Math.max(14, 24 - level * 2); // Smaller ornaments
+  const delay = level * 0.08 + index * 0.015;
+  const fontSize = Math.max(8, 10 - level);
   
-  const [isHovered, setIsHovered] = useState(false);
+  // Truncate long node types
+  const displayType = formatNodeType(node.type);
+  const truncatedType = displayType.length > 16 
+    ? `${displayType.slice(0, 14)}…` 
+    : displayType;
+  
+  // Root node is rendered as TopStar separately
+  if (level === 0) {
+    return null;
+  }
   
   return (
     <>
-      {/* Branch line to parent */}
-      {parentX !== undefined && parentY !== undefined && (
-        <motion.line
-          x1={parentX}
-          y1={parentY + 15}
-          x2={x}
-          y2={y - size/2}
-          stroke="url(#branchGradient)"
-          strokeWidth={Math.max(1, 3 - level * 0.3)}
-          initial={{ pathLength: 0, opacity: 0 }}
-          animate={{ pathLength: 1, opacity: 1 }}
-          transition={{ delay: delay - 0.05, duration: 0.3 }}
-        />
-      )}
-      
       {/* Ornament */}
       <motion.g
         initial={{ scale: 0, opacity: 0 }}
@@ -147,21 +238,15 @@ function Ornament({ position, index }: OrnamentProps) {
           stiffness: 200,
           damping: 15 
         }}
-        style={{ cursor: 'pointer' }}
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
       >
         {/* Glow effect */}
         <circle
           cx={x}
           cy={y}
-          r={size + 8}
+          r={size + 10}
           fill={color}
-          opacity={isHovered ? 0.4 : 0.2}
-          style={{
-            filter: 'blur(8px)',
-            transition: 'opacity 0.3s',
-          }}
+          opacity={0.25}
+          style={{ filter: 'blur(10px)' }}
         />
         
         {/* Ornament shape */}
@@ -170,41 +255,32 @@ function Ornament({ position, index }: OrnamentProps) {
             cx={x}
             cy={y}
             r={size/2}
-            fill={`url(#ornamentGradient-${index % 5})`}
+            fill={color}
             stroke={color}
             strokeWidth={2}
-            style={{
-              filter: `drop-shadow(0 0 ${isHovered ? 15 : 8}px ${color})`,
-              transition: 'filter 0.3s',
-            }}
+            style={{ filter: `drop-shadow(0 0 10px ${color})` }}
           />
         )}
         {shape === 'diamond' && (
           <rect
-            x={x - size/2}
-            y={y - size/2}
-            width={size}
-            height={size}
-            fill={`url(#ornamentGradient-${index % 5})`}
+            x={x - size/2.2}
+            y={y - size/2.2}
+            width={size/1.1}
+            height={size/1.1}
+            fill={color}
             stroke={color}
             strokeWidth={2}
             transform={`rotate(45 ${x} ${y})`}
-            style={{
-              filter: `drop-shadow(0 0 ${isHovered ? 15 : 8}px ${color})`,
-              transition: 'filter 0.3s',
-            }}
+            style={{ filter: `drop-shadow(0 0 10px ${color})` }}
           />
         )}
         {shape === 'star' && (
           <polygon
             points={`${x},${y-size/2} ${x+size/6},${y-size/6} ${x+size/2},${y-size/6} ${x+size/4},${y+size/6} ${x+size/3},${y+size/2} ${x},${y+size/4} ${x-size/3},${y+size/2} ${x-size/4},${y+size/6} ${x-size/2},${y-size/6} ${x-size/6},${y-size/6}`}
-            fill={`url(#ornamentGradient-${index % 5})`}
+            fill={color}
             stroke={color}
             strokeWidth={1.5}
-            style={{
-              filter: `drop-shadow(0 0 ${isHovered ? 15 : 8}px ${color})`,
-              transition: 'filter 0.3s',
-            }}
+            style={{ filter: `drop-shadow(0 0 10px ${color})` }}
           />
         )}
         {shape === 'square' && (
@@ -213,50 +289,49 @@ function Ornament({ position, index }: OrnamentProps) {
             y={y - size/2.5}
             width={size/1.25}
             height={size/1.25}
-            rx={3}
-            fill={`url(#ornamentGradient-${index % 5})`}
+            rx={4}
+            fill={color}
             stroke={color}
             strokeWidth={2}
-            style={{
-              filter: `drop-shadow(0 0 ${isHovered ? 15 : 8}px ${color})`,
-              transition: 'filter 0.3s',
-            }}
+            style={{ filter: `drop-shadow(0 0 10px ${color})` }}
           />
         )}
         
-        {/* Highlight */}
+        {/* Highlight/shine effect */}
         <circle
-          cx={x - size/6}
-          cy={y - size/6}
-          r={size/6}
-          fill="rgba(255,255,255,0.4)"
+          cx={x - size/5}
+          cy={y - size/5}
+          r={size/5}
+          fill="rgba(255,255,255,0.5)"
         />
         
-        {/* Tooltip */}
-        {isHovered && (
-          <g>
-            <rect
-              x={x - 75}
-              y={y - size - 45}
-              width={150}
-              height={35}
-              rx={8}
-              fill="rgba(0,0,0,0.9)"
-              stroke={color}
-              strokeWidth={1}
-            />
-            <text
-              x={x}
-              y={y - size - 22}
-              textAnchor="middle"
-              fill="#fff"
-              fontSize={12}
-              fontFamily="monospace"
-            >
-              {node.type}
-            </text>
-          </g>
-        )}
+        {/* Node type label - always visible */}
+        <g>
+          {/* Label background */}
+          <rect
+            x={x - truncatedType.length * (fontSize * 0.32)}
+            y={y + size/2 + 4}
+            width={truncatedType.length * (fontSize * 0.64)}
+            height={fontSize + 6}
+            rx={4}
+            fill="rgba(0,0,0,0.75)"
+            stroke={color}
+            strokeWidth={1}
+          />
+          {/* Label text */}
+          <text
+            x={x}
+            y={y + size/2 + fontSize + 6}
+            textAnchor="middle"
+            fill={color}
+            fontSize={fontSize}
+            fontFamily="'Fira Code', 'SF Mono', Monaco, monospace"
+            fontWeight="500"
+            style={{ textShadow: `0 0 8px ${color}` }}
+          >
+            {truncatedType}
+          </text>
+        </g>
       </motion.g>
     </>
   );
@@ -279,8 +354,15 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
   
   if (!ast || !isVisible) return null;
   
-  const svgHeight = Math.max(800, positions.length * 10 + 200);
-  const svgWidth = Math.min(window.innerWidth, 1400);
+  // Calculate height based on max depth (6 levels: 0-5) + trunk + padding
+  const maxLevels = 6;
+  const levelHeight = 90;
+  const startY = 50;
+  const treeBottomY = startY + (maxLevels - 1) * levelHeight;
+  const trunkHeight = 80;
+  const svgHeight = treeBottomY + trunkHeight + 60; // tree + trunk + padding
+  const svgWidth = Math.min(window.innerWidth, 1200);
+  const centerX = svgWidth / 2;
   
   return (
     <motion.div
@@ -314,7 +396,79 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
               <stop offset="100%" stopColor="rgba(0,0,0,0.1)" />
             </radialGradient>
           ))}
+          
+          {/* Tree leaves gradient */}
+          <linearGradient id="leavesGradient" x1="50%" y1="0%" x2="50%" y2="100%">
+            <stop offset="0%" stopColor="#2d5a27" />
+            <stop offset="50%" stopColor="#1e4620" />
+            <stop offset="100%" stopColor="#0d3d0d" />
+          </linearGradient>
+          
+          {/* Tree trunk gradient */}
+          <linearGradient id="trunkGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#4a3728" />
+            <stop offset="50%" stopColor="#6b4423" />
+            <stop offset="100%" stopColor="#4a3728" />
+          </linearGradient>
         </defs>
+        
+        {/* Tree leaves background - subtle triangular shape */}
+        <motion.polygon
+          points={`${centerX},${startY - 30} ${centerX - 380},${treeBottomY + 30} ${centerX + 380},${treeBottomY + 30}`}
+          fill="url(#leavesGradient)"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 0.25, scale: 1 }}
+          transition={{ duration: 1, delay: 0.2 }}
+          style={{ transformOrigin: 'center top' }}
+        />
+        
+        {/* Tree trunk */}
+        <motion.rect
+          x={centerX - 25}
+          y={treeBottomY + 25}
+          width={50}
+          height={trunkHeight}
+          rx={5}
+          fill="url(#trunkGradient)"
+          initial={{ opacity: 0, scaleY: 0 }}
+          animate={{ opacity: 1, scaleY: 1 }}
+          transition={{ duration: 0.5, delay: 0.8 }}
+          style={{ transformOrigin: 'center top' }}
+        />
+        
+        {/* Render edges first (behind ornaments) */}
+        {positions.map((position, index) => {
+          const { x, y, level, parentX, parentY } = position;
+          if (parentX === undefined || parentY === undefined) return null;
+          
+          const childSize = getOrnamentSize(level);
+          // Parent at level 0 is the star (size 20), otherwise use ornament size
+          const parentSize = level === 1 ? 20 : getOrnamentSize(level - 1);
+          const delay = level * 0.08 + index * 0.015;
+          
+          return (
+            <motion.line
+              key={`edge-${position.node.id}`}
+              x1={parentX}
+              y1={parentY + parentSize / 2 + (level === 1 ? 18 : 18)}
+              x2={x}
+              y2={y - childSize / 2 - 2}
+              stroke="#228b22"
+              strokeWidth={Math.max(2, 4 - level * 0.5)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.8 }}
+              transition={{ delay: delay - 0.05, duration: 0.3 }}
+              style={{
+                filter: 'drop-shadow(0 0 3px rgba(34, 139, 34, 0.5))',
+              }}
+            />
+          );
+        })}
+        
+        {/* Render top star for root node */}
+        {positions.length > 0 && (
+          <TopStar x={positions[0].x} y={positions[0].y} delay={0} />
+        )}
         
         {/* Render ornaments */}
         {positions.map((position, index) => (
@@ -348,12 +502,6 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
           />
         ))}
       </svg>
-      
-      {/* Tree trunk */}
-      <div className="tree-trunk" style={{ top: `${svgHeight - 50}px` }}>
-        <div className="trunk-body" />
-        <div className="trunk-base" />
-      </div>
     </motion.div>
   );
 }

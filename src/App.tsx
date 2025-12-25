@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import CodeMirror from '@uiw/react-codemirror';
+import { javascript } from '@codemirror/lang-javascript';
 import { CodeEditorModal } from './components/CodeEditorModal';
-import { Star } from './components/Star';
 import { ChristmasTree } from './components/ChristmasTree';
 import { parseCode, type ASTNode } from './utils/treeSitter';
 import './App.css';
@@ -33,22 +34,21 @@ function generateSnowflakes(count: number): Snowflake[] {
 function App() {
   const [stage, setStage] = useState<'editor' | 'morphing' | 'tree'>('editor');
   const [ast, setAst] = useState<ASTNode | null>(null);
-  const [showPromo, setShowPromo] = useState(false);
+  const [sourceCode, setSourceCode] = useState<string>('');
   const snowflakesRef = useRef<Snowflake[]>(generateSnowflakes(80));
 
   const handleCodeSubmit = useCallback(async (code: string) => {
-    setStage('morphing');
+    setSourceCode(code);
     
     try {
       const parsedAst = await parseCode(code);
       setAst(parsedAst);
       
-      // Show star rising, then tree growing
+      // Brief delay before showing tree to create "growing" effect
+      setStage('morphing');
       setTimeout(() => {
         setStage('tree');
-        // Show promo after tree is visible
-        setTimeout(() => setShowPromo(true), 2000);
-      }, 1500);
+      }, 500);
     } catch (error) {
       console.error('Failed to parse code:', error);
       setStage('editor');
@@ -58,7 +58,7 @@ function App() {
   const handleReset = useCallback(() => {
     setStage('editor');
     setAst(null);
-    setShowPromo(false);
+    setSourceCode('');
   }, []);
 
   useEffect(() => {
@@ -137,78 +137,71 @@ function App() {
         isVisible={stage === 'editor'}
       />
       
-      {/* Star */}
-      <Star
-        isVisible={stage === 'morphing' || stage === 'tree'}
-        isAtTop={stage === 'tree'}
-      />
-      
       {/* Christmas Tree */}
       <ChristmasTree
         ast={ast}
-        isVisible={stage === 'tree'}
+        isVisible={stage === 'morphing' || stage === 'tree'}
       />
       
-      {/* Reset button */}
+      {/* Source code panel - shown after tree grows */}
       <AnimatePresence>
-        {stage === 'tree' && (
-          <motion.button
-            type="button"
-            className="reset-button"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            transition={{ delay: 1 }}
-            onClick={handleReset}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            <span className="reset-icon">🎄</span>
-            Grow Another Tree
-          </motion.button>
-        )}
-      </AnimatePresence>
-      
-      {/* Promotion banner */}
-      <AnimatePresence>
-        {showPromo && (
+        {stage === 'tree' && sourceCode && (
           <motion.div
-            className="promo-banner"
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
-            transition={{ type: 'spring', damping: 20 }}
+            className="source-code-panel"
+            initial={{ opacity: 0, x: -50 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -50 }}
+            transition={{ delay: 1, type: 'spring', damping: 20 }}
           >
-            <div className="promo-content">
-              <span className="promo-icon">🎁</span>
-              <p>
-                Want to know more about syntax tools?
-                <a 
-                  href="https://ast-grep.github.io/" 
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="promo-link"
-                >
-                  Check out ast-grep!
-                </a>
-              </p>
-              <button
-                type="button"
-                className="promo-close"
-                onClick={() => setShowPromo(false)}
-                aria-label="Close promotion"
-              >
-                ×
-              </button>
+            <div className="source-code-header">
+              <span className="source-code-icon">📄</span>
+              <span>Source Code</span>
             </div>
-            <div className="promo-decoration">
-              <span>🎄</span>
-              <span>⭐</span>
-              <span>❄️</span>
+            <div className="source-code-content">
+              <CodeMirror
+                value={sourceCode}
+                height="auto"
+                maxHeight="200px"
+                extensions={[javascript({ jsx: true, typescript: true })]}
+                theme="dark"
+                editable={false}
+                basicSetup={{
+                  lineNumbers: true,
+                  foldGutter: false,
+                  highlightActiveLine: false,
+                }}
+              />
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+      
+      {/* Bottom right controls: New Tree button + Promotion link */}
+      <div className="bottom-right-controls">
+        {stage === 'tree' && (
+          <motion.button
+            type="button"
+            className="reset-button"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            onClick={handleReset}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            🎄 New Tree
+          </motion.button>
+        )}
+        <div className="promo-link-fixed">
+          <span className="promo-sparkle">✨</span>
+          <a 
+            href="https://ast-grep.github.io/" 
+            target="_blank" 
+            rel="noreferrer"
+          >
+            Wanna know more about AST? Try ast-grep
+          </a>
+        </div>
+      </div>
       
       {/* Footer */}
       <footer className="footer">
