@@ -1,0 +1,67 @@
+.christmas-tree-container {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  padding-top: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: hidden;
+}
+
+.christmas-tree-svg {
+  max-width: 100%;
+  overflow: visible;
+}
+
+.tree-trunk {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.trunk-body {
+  width: 40px;
+  height: 80px;
+  background: linear-gradient(90deg, #4a3728 0%, #8b4513 50%, #4a3728 100%);
+  border-radius: 5px;
+  box-shadow: 
+    inset -5px 0 10px rgba(0, 0, 0, 0.3),
+    0 5px 20px rgba(0, 0, 0, 0.3);
+}
+
+.trunk-base {
+  width: 80px;
+  height: 20px;
+  background: linear-gradient(180deg, #2c1810 0%, #1a0f0a 100%);
+  border-radius: 5px 5px 10px 10px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+}
+
+/* Ornament animation on hover */
+.christmas-tree-svg g:hover circle,
+.christmas-tree-svg g:hover rect,
+.christmas-tree-svg g:hover polygon {
+  transform-origin: center;
+  animation: ornamentSwing 0.5s ease-in-out;
+}
+
+@keyframes ornamentSwing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+
+/* Garland effect between nodes */
+.garland {
+  stroke-dasharray: 5 3;
+  animation: garlandFlow 2s linear infinite;
+}
+
+@keyframes garlandFlow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -16; }
+}

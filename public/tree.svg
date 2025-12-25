@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="treeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#228b22"/>
+      <stop offset="100%" stop-color="#006400"/>
+    </linearGradient>
+    <linearGradient id="starGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffd700"/>
+      <stop offset="100%" stop-color="#ffb700"/>
+    </linearGradient>
+  </defs>
+  <!-- Star -->
+  <polygon points="50,5 54,18 68,18 57,26 61,40 50,32 39,40 43,26 32,18 46,18" fill="url(#starGrad)"/>
+  <!-- Tree layers -->
+  <polygon points="50,25 70,50 30,50" fill="url(#treeGrad)"/>
+  <polygon points="50,40 75,65 25,65" fill="url(#treeGrad)"/>
+  <polygon points="50,55 80,85 20,85" fill="url(#treeGrad)"/>
+  <!-- Trunk -->
+  <rect x="42" y="85" width="16" height="12" rx="2" fill="#8b4513"/>
+  <!-- Ornaments -->
+  <circle cx="45" cy="45" r="4" fill="#ff0000"/>
+  <circle cx="58" cy="55" r="4" fill="#ffd700"/>
+  <circle cx="38" cy="62" r="4" fill="#00bfff"/>
+  <circle cx="55" cy="72" r="4" fill="#ff69b4"/>
+  <circle cx="40" cy="78" r="4" fill="#00ff00"/>
+</svg>
