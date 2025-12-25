@@ -135,8 +135,29 @@ function formatNodeType(type: string): string {
   return type;
 }
 
+// Animation timing constants
+const STAR_DURATION = 0.2; // How long star animation takes
+const LEVEL_DELAY = 0.18; // Time between each level starting
+const EDGE_DURATION = 0.12; // How long edge animation takes
+const NODE_APPEAR_DELAY = 0.06; // Delay after edge starts before node appears
+
+// Calculate delay for edges at a given level
+// Level 1 edges start after star appears
+function getEdgeDelay(level: number): number {
+  if (level <= 0) return 0;
+  // Level 1 edges start after star, each subsequent level adds LEVEL_DELAY
+  return STAR_DURATION + (level - 1) * LEVEL_DELAY;
+}
+
+// Calculate delay for nodes at a given level
+function getNodeDelay(level: number): number {
+  if (level === 0) return 0; // Star appears first
+  // Nodes appear shortly after their incoming edges start
+  return getEdgeDelay(level) + NODE_APPEAR_DELAY;
+}
+
 // Top star component for the root node
-function TopStar({ x, y, delay }: { x: number; y: number; delay: number }) {
+function TopStar({ x, y, delay = 0 }: { x: number; y: number; delay?: number }) {
   const starSize = 20;
   const color = '#ffd700';
   
@@ -216,7 +237,7 @@ function Ornament({ position, index }: OrnamentProps) {
   const color = getNodeColor(node.type);
   const shape = getOrnamentShape(level, index);
   const size = Math.max(14, 24 - level * 2); // Smaller ornaments
-  const delay = level * 0.08 + index * 0.015;
+  const delay = getNodeDelay(level);
   const fontSize = Math.max(8, 10 - level);
   const isLastLayer = level === 6; // Hide labels on last layer
   
@@ -439,19 +460,19 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
           fill="url(#trunkGradient)"
           initial={{ opacity: 0, scaleY: 0 }}
           animate={{ opacity: 1, scaleY: 1 }}
-          transition={{ duration: 0.5, delay: 0.8 }}
+          transition={{ duration: 0.5, delay: getNodeDelay(6) + 0.3 }}
           style={{ transformOrigin: 'center top' }}
         />
         
         {/* Render edges first (behind ornaments) */}
-        {positions.map((position, index) => {
+        {positions.map((position) => {
           const { x, y, level, parentX, parentY } = position;
           if (parentX === undefined || parentY === undefined) return null;
           
           const childSize = getOrnamentSize(level);
           // Parent at level 0 is the star (size 20), otherwise use ornament size
           const parentSize = level === 1 ? 20 : getOrnamentSize(level - 1);
-          const delay = level * 0.08 + index * 0.015;
+          const delay = getEdgeDelay(level);
           
           return (
             <motion.line
@@ -462,9 +483,9 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
               y2={y - childSize / 2 - 2}
               stroke="#228b22"
               strokeWidth={Math.max(2, 4 - level * 0.5)}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.8 }}
-              transition={{ delay: delay - 0.05, duration: 0.3 }}
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: 1, opacity: 0.8 }}
+              transition={{ delay, duration: EDGE_DURATION, ease: 'easeOut' }}
               style={{
                 filter: 'drop-shadow(0 0 3px rgba(34, 139, 34, 0.5))',
               }}
@@ -474,7 +495,7 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
         
         {/* Render top star for root node */}
         {positions.length > 0 && (
-          <TopStar x={positions[0].x} y={positions[0].y} delay={0} />
+          <TopStar x={positions[0].x} y={positions[0].y} delay={getNodeDelay(0)} />
         )}
         
         {/* Render ornaments */}
@@ -498,7 +519,7 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: [0.3, 1, 0.3] }}
             transition={{
-              delay: i * 0.1,
+              delay: getNodeDelay(pos.level) + 0.2,
               duration: 1 + Math.random(),
               repeat: Number.POSITIVE_INFINITY,
               repeatType: 'reverse',
