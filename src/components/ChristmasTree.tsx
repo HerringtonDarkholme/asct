@@ -69,10 +69,11 @@ function getOrnamentSize(level: number): number {
 
 function calculateTreeLayout(node: ASTNode, startY = 50): TreeNodePosition[] {
   const positions: TreeNodePosition[] = [];
-  const maxDepth = 5; // Limit depth - levels 0-5 = 6 levels total
-  const nodeWidth = 140; // Minimum horizontal space per node
+  const maxDepth = 6; // Limit depth - levels 0-6 = 7 levels total
+  const nodeWidth = 80; // Reduced horizontal space per node (was 140)
+  const lastLayerNodeWidth = 40; // Even closer for the last layer
   const levelHeight = 90; // Vertical space between levels
-  const maxWidth = Math.min(window.innerWidth - 40, 1200);
+  const maxWidth = Math.min(window.innerWidth - 40, 800); // Narrower max width (was 1200)
   const centerX = maxWidth / 2;
   
   // First pass: count nodes at each level to calculate widths
@@ -101,8 +102,11 @@ function calculateTreeLayout(node: ASTNode, startY = 50): TreeNodePosition[] {
     const nodesAtLevel = levelCounts[level] || 1;
     const currentIndex = levelIndices[level]++;
     
+    // Use tighter spacing for the last layer
+    const currentNodeWidth = level === maxDepth ? lastLayerNodeWidth : nodeWidth;
+    
     // Calculate x position to spread nodes evenly
-    const totalWidth = Math.min(nodesAtLevel * nodeWidth, maxWidth - 40);
+    const totalWidth = Math.min(nodesAtLevel * currentNodeWidth, maxWidth - 40);
     const spacing = nodesAtLevel > 1 ? totalWidth / (nodesAtLevel - 1) : 0;
     const startX = centerX - totalWidth / 2;
     const x = nodesAtLevel === 1 ? centerX : startX + currentIndex * spacing;
@@ -214,6 +218,7 @@ function Ornament({ position, index }: OrnamentProps) {
   const size = Math.max(14, 24 - level * 2); // Smaller ornaments
   const delay = level * 0.08 + index * 0.015;
   const fontSize = Math.max(8, 10 - level);
+  const isLastLayer = level === 6; // Hide labels on last layer
   
   // Truncate long node types
   const displayType = formatNodeType(node.type);
@@ -305,33 +310,35 @@ function Ornament({ position, index }: OrnamentProps) {
           fill="rgba(255,255,255,0.5)"
         />
         
-        {/* Node type label - always visible */}
-        <g>
-          {/* Label background */}
-          <rect
-            x={x - truncatedType.length * (fontSize * 0.32)}
-            y={y + size/2 + 4}
-            width={truncatedType.length * (fontSize * 0.64)}
-            height={fontSize + 6}
-            rx={4}
-            fill="rgba(0,0,0,0.75)"
-            stroke={color}
-            strokeWidth={1}
-          />
-          {/* Label text */}
-          <text
-            x={x}
-            y={y + size/2 + fontSize + 6}
-            textAnchor="middle"
-            fill={color}
-            fontSize={fontSize}
-            fontFamily="'Fira Code', 'SF Mono', Monaco, monospace"
-            fontWeight="500"
-            style={{ textShadow: `0 0 8px ${color}` }}
-          >
-            {truncatedType}
-          </text>
-        </g>
+        {/* Node type label - hidden on last layer */}
+        {!isLastLayer && (
+          <g>
+            {/* Label background */}
+            <rect
+              x={x - truncatedType.length * (fontSize * 0.32)}
+              y={y + size/2 + 4}
+              width={truncatedType.length * (fontSize * 0.64)}
+              height={fontSize + 6}
+              rx={4}
+              fill="rgba(0,0,0,0.75)"
+              stroke={color}
+              strokeWidth={1}
+            />
+            {/* Label text */}
+            <text
+              x={x}
+              y={y + size/2 + fontSize + 6}
+              textAnchor="middle"
+              fill={color}
+              fontSize={fontSize}
+              fontFamily="'Fira Code', 'SF Mono', Monaco, monospace"
+              fontWeight="500"
+              style={{ textShadow: `0 0 8px ${color}` }}
+            >
+              {truncatedType}
+            </text>
+          </g>
+        )}
       </motion.g>
     </>
   );
@@ -354,14 +361,14 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
   
   if (!ast || !isVisible) return null;
   
-  // Calculate height based on max depth (6 levels: 0-5) + trunk + padding
-  const maxLevels = 6;
+  // Calculate height based on max depth (7 levels: 0-6) + trunk + padding
+  const maxLevels = 7;
   const levelHeight = 90;
   const startY = 50;
   const treeBottomY = startY + (maxLevels - 1) * levelHeight;
   const trunkHeight = 80;
   const svgHeight = treeBottomY + trunkHeight + 60; // tree + trunk + padding
-  const svgWidth = Math.min(window.innerWidth, 1200);
+  const svgWidth = Math.min(window.innerWidth, 800); // Narrower width (was 1200)
   const centerX = svgWidth / 2;
   
   return (
@@ -414,10 +421,10 @@ export function ChristmasTree({ ast, isVisible }: ChristmasTreeProps) {
         
         {/* Tree leaves background - subtle triangular shape */}
         <motion.polygon
-          points={`${centerX},${startY - 30} ${centerX - 380},${treeBottomY + 30} ${centerX + 380},${treeBottomY + 30}`}
+          points={`${centerX},${startY - 30} ${centerX - 250},${treeBottomY + 30} ${centerX + 250},${treeBottomY + 30}`}
           fill="url(#leavesGradient)"
           initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 0.25, scale: 1 }}
+          animate={{ opacity: 0.5, scale: 1 }}
           transition={{ duration: 1, delay: 0.2 }}
           style={{ transformOrigin: 'center top' }}
         />
