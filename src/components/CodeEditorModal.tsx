@@ -37,6 +37,13 @@ export function CodeEditorModal({ onSubmit, isVisible }: CodeEditorModalProps) {
     }
   }, [code, onSubmit]);
 
+  // Reset isSubmitting when modal becomes visible again
+  useEffect(() => {
+    if (isVisible) {
+      setIsSubmitting(false);
+    }
+  }, [isVisible]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
