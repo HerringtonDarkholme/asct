@@ -1,4 +1,4 @@
-import { Parser }  from 'web-tree-sitter';
+import { Parser, Language }  from 'web-tree-sitter';
 
 // Type declarations for web-tree-sitter
 interface Point {
@@ -16,22 +16,9 @@ interface SyntaxNode {
   namedChild(index: number): SyntaxNode | null;
 }
 
-interface SyntaxTree {
-  rootNode: SyntaxNode;
-}
-
-interface Language {
-  name: string;
-}
-
-interface ParserInstance {
-  parse(code: string): SyntaxTree | null;
-  setLanguage(language: Language): void;
-}
-
-let parser: ParserInstance | null = null;
 let isInitializing = false;
-let initPromise: Promise<ParserInstance> | null = null;
+let initPromise: Promise<Parser> | null = null;
+let parser: Parser | null = null;
 
 export interface ASTNode {
   id: string;
@@ -43,7 +30,7 @@ export interface ASTNode {
   isNamed: boolean;
 }
 
-export async function initParser(): Promise<ParserInstance> {
+export async function initParser(): Promise<Parser> {
   if (parser) return parser;
 
   if (isInitializing && initPromise) {
@@ -59,7 +46,7 @@ export async function initParser(): Promise<ParserInstance> {
     });
 
     parser = new Parser();
-    const TSX = await Parser.Language.load('/tree-sitter-tsx.wasm');
+    const TSX = await Language.load('/tree-sitter-tsx.wasm');
     parser.setLanguage(TSX);
 
     return parser;
