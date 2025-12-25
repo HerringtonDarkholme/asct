@@ -32,10 +32,42 @@ function generateSnowflakes(count: number): Snowflake[] {
 }
 
 function App() {
-  const [stage, setStage] = useState<'editor' | 'morphing' | 'tree'>('editor');
+  const [stage, setStage] = useState<'editor' | 'morphing' | 'tree'>('morphing');
   const [ast, setAst] = useState<ASTNode | null>(null);
   const [sourceCode, setSourceCode] = useState<string>('');
   const snowflakesRef = useRef<Snowflake[]>(generateSnowflakes(80));
+
+  // Default code to show on initial load
+  const defaultCode = `function ChristmasGreeting({ name }: { name: string }) {
+  const [count, setCount] = useState(0);
+  
+  return (
+    <div className="greeting">
+      <h1>Merry Christmas, {name}!</h1>
+      <p>You clicked {count} times</p>
+      <button onClick={() => setCount(c => c + 1)}>
+        Open Gift
+      </button>
+    </div>
+  );
+}`;
+
+  // Parse default code on initial load
+  useEffect(() => {
+    const initTree = async () => {
+      try {
+        const parsedAst = await parseCode(defaultCode);
+        setAst(parsedAst);
+        setSourceCode(defaultCode);
+        setTimeout(() => {
+          setStage('tree');
+        }, 500);
+      } catch (error) {
+        console.error('Failed to parse default code:', error);
+      }
+    };
+    initTree();
+  }, []);
 
   const handleCodeSubmit = useCallback(async (code: string) => {
     setSourceCode(code);
@@ -55,15 +87,8 @@ function App() {
     }
   }, []);
 
-  const handleReset = useCallback(() => {
+  const handleNewTree = useCallback(() => {
     setStage('editor');
-    setAst(null);
-    setSourceCode('');
-  }, []);
-
-  useEffect(() => {
-    // Preload tree-sitter
-    parseCode('const x = 1;').catch(console.error);
   }, []);
 
   return (
@@ -148,9 +173,9 @@ function App() {
         {stage === 'tree' && sourceCode && (
           <motion.div
             className="source-code-panel"
-            initial={{ opacity: 0, x: -50 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -50 }}
+            initial={{ opacity: 0, y: -30 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -30 }}
             transition={{ delay: 1, type: 'spring', damping: 20 }}
           >
             <div className="source-code-header">
@@ -179,28 +204,35 @@ function App() {
       {/* Bottom right controls: New Tree button + Promotion link */}
       <div className="bottom-right-controls">
         {stage === 'tree' && (
-          <motion.button
-            type="button"
-            className="reset-button"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            onClick={handleReset}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-          >
-            🎄 New Tree
-          </motion.button>
+          <>
+            <motion.button
+              type="button"
+              className="reset-button"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={handleNewTree}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+            >
+              🎄 New Tree
+            </motion.button>
+            <motion.div 
+              className="promo-link-fixed"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.1 }}
+            >
+              <span className="promo-sparkle">✨</span>
+              <a 
+                href="https://ast-grep.github.io/" 
+                target="_blank" 
+                rel="noreferrer"
+              >
+                Wanna know more about AST? Try ast-grep
+              </a>
+            </motion.div>
+          </>
         )}
-        <div className="promo-link-fixed">
-          <span className="promo-sparkle">✨</span>
-          <a 
-            href="https://ast-grep.github.io/" 
-            target="_blank" 
-            rel="noreferrer"
-          >
-            Wanna know more about AST? Try ast-grep
-          </a>
-        </div>
       </div>
       
       {/* Footer */}
